@@ -18,6 +18,7 @@ Integration with Deepspeed
 import copy
 import importlib.metadata
 import importlib.util
+import json
 import weakref
 from functools import partialmethod
 
@@ -86,6 +87,13 @@ class HfTrainerDeepSpeedConfig(HfDeepSpeedConfig):
     """
 
     def __init__(self, config_file_or_dict):
+        if config_file_or_dict == "autotune":
+            config_file_or_dict = {
+                "zero_optimization": {"stage": "auto"},
+                "fp16": {"enabled": "auto"},
+                "bf16": {"enabled": "auto"},
+                "autotuning": {"enabled": True},
+            }
         super().__init__(config_file_or_dict)
         self._dtype = None
         self.mismatches = []
@@ -179,6 +187,31 @@ class HfTrainerDeepSpeedConfig(HfDeepSpeedConfig):
         # any here unless the user did the work
         self.fill_match("fp16.enabled", (args.fp16 or args.fp16_full_eval), "fp16|fp16_full_eval")
         self.fill_match("bf16.enabled", (args.bf16 or args.bf16_full_eval), "bf16|bf16_full_eval")
+
+        # DeepSpeed Autotuning
+        if args.deepspeed_autotune or self.config.get("autotuning", {}).get("enabled", False):
+            if "autotuning" not in self.config:
+                self.config["autotuning"] = {"enabled": True}
+
+            # Merge optional advanced config
+            if args.deepspeed_autotune_config is not None:
+                if isinstance(args.deepspeed_autotune_config, str):
+                    with open(args.deepspeed_autotune_config) as f:
+                        advanced_config = json.load(f)
+                else:
+                    advanced_config = args.deepspeed_autotune_config
+                self.config["autotuning"].update(advanced_config)
+
+            # Mandatory arg_mappings for Trainer
+            if "arg_mappings" not in self.config["autotuning"]:
+                self.config["autotuning"]["arg_mappings"] = {}
+
+            # We use standard Trainer argument names
+            arg_mappings = self.config["autotuning"]["arg_mappings"]
+            if "train_micro_batch_size_per_gpu" not in arg_mappings:
+                arg_mappings["train_micro_batch_size_per_gpu"] = "--per_device_train_batch_size"
+            if "gradient_accumulation_steps" not in arg_mappings:
+                arg_mappings["gradient_accumulation_steps"] = "--gradient_accumulation_steps"
 
         # deepspeed's default mode is fp16 unless there is a config that says differently
         if self.is_true("bf16.enabled"):

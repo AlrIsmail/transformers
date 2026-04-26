@@ -1420,7 +1420,26 @@ class TrainingArguments:
     # --- DeepSpeed ---
     deepspeed: dict | str | None = field(
         default=None,
-        metadata={"help": "Enable DeepSpeed integration. Value is a path to a JSON config file or a dict."},
+        metadata={
+            "help": (
+                "Enable DeepSpeed integration. Value is either: "
+                "- Path to DeepSpeed JSON config file: `\"ds_config.json\"` "
+                "- Loaded config as dictionary "
+                "- Special string `\"autotune\"` to enable autotuning with default settings."
+            )
+        },
+    )
+    deepspeed_autotune: bool = field(
+        default=False,
+        metadata={
+            "help": "Whether to enable DeepSpeed Autotuning. If True, an autotuning section will be added to the DeepSpeed config."
+        },
+    )
+    deepspeed_autotune_config: dict | str | None = field(
+        default=None,
+        metadata={
+            "help": "Advanced configuration for DeepSpeed Autotuning. Can be a path to a JSON config file or a dict."
+        },
     )
 
     # --- Debugging ---
